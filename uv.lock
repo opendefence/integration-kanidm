@@ -201,6 +201,7 @@ version = "0.1.0+261111"
 source = { editable = "." }
 dependencies = [
     { name = "cloudcoil", extra = ["kubernetes", "operator"] },
+    { name = "httpx" },
     { name = "lib-opendefence-core" },
 ]
 
@@ -217,6 +218,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cloudcoil", extras = ["kubernetes", "operator"], specifier = ">=0.8.0,<1.0" },
+    { name = "httpx", specifier = ">=0.28.1,<1.0" },
     { name = "lib-opendefence-core", git = "https://github.com/opendefence/core?subdirectory=src%2Flib_opendefence_core&branch=dev_rebase" },
 ]
 

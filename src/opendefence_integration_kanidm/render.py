@@ -31,6 +31,12 @@ def render() -> dict[str, str]:
     }
     pod["volumes"] = [{"name": "tmp", "emptyDir": {}}]
     container = pod["containers"][0]
+    container["env"] += [
+        {
+            "name": "KANIDM_ADMIN_PASSWORD",
+            "valueFrom": {"secretKeyRef": {"name": "kanidm-idm-admin", "key": "password"}},
+        }
+    ]
     container.update(
         ports=[{"name": "health", "containerPort": HEALTH_PORT}],
         livenessProbe={"httpGet": {"path": "/healthz", "port": "health"}},
