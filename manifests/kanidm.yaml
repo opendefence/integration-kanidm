@@ -1,5 +1,6 @@
 # Kanidm on its own origin https://<domain>:<port>, the HTTPS port in manifests/integration.yaml.
-# Kanidm always serves TLS itself, so Traefik re-encrypts to it.
+# Traefik passes TLS through, so Kanidm reads the platform client certificate itself.
+# Meshed pods call http://kanidm.kanidm.svc, which the proxy container forwards to Kanidm's TLS port.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -9,23 +10,23 @@ data:
   KANIDM_DOMAIN: "{{ .Values.domain }}"
   KANIDM_ORIGIN: "https://{{ .Values.domain }}:{{ .Values.port }}"
 ---
-# Traefik and the operator verify Kanidm with this Secret's ca.crt, the internal root
+# Browsers reach Kanidm unopened by Traefik, so Kanidm presents the certificate for <domain> from the issuer core uses
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: kanidm-tls
+  name: kanidm-public
   namespace: kanidm
 spec:
-  secretName: kanidm-tls # pragma: allowlist secret
+  secretName: kanidm-public # pragma: allowlist secret
   dnsNames:
-    - kanidm.kanidm.svc
+    - "{{ .Values.domain }}"
   privateKey:
     algorithm: ECDSA
     size: 256
     encoding: PKCS8
     rotationPolicy: Always
   issuerRef:
-    name: internal-root-issuer
+    name: public-issuer
     kind: ClusterIssuer
     group: cert-manager.io
 ---
@@ -38,9 +39,14 @@ spec:
   selector:
     app.kubernetes.io/name: kanidm
   ports:
+    # Traefik's passthrough backend
     - name: https
       port: 8443
       targetPort: https
+    # For meshed callers
+    - name: http
+      port: 80
+      targetPort: http
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -58,12 +64,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: kanidm
-      annotations:
-        # Kanidm's own TLS protects the port and every caller verifies it.
-        # A meshed pod would also refuse kubelet's HTTPS probe, which the proxy cannot read.
-        linkerd.io/inject: disabled
     spec:
-      # The reload container signals kanidmd
+      # The proxy container signals kanidmd
       shareProcessNamespace: true
       securityContext:
         runAsNonRoot: true
@@ -87,15 +89,18 @@ spec:
               value: /tls/tls.crt
             - name: KANIDM_TLS_KEY
               value: /tls/tls.key
-          # shortcut: no http_client_address_info, so Kanidm logs Traefik's address; set it in a config file when audit logs need client addresses
+            # Kanidm loads each *.0 file in the directory as a CA it accepts client certificates from
+            - name: KANIDM_TLS_CLIENT_CA
+              value: /client-ca
+          # shortcut: Kanidm logs the Linkerd proxy's 127.0.0.1 for every client; set http_client_address_info in a config file when audit logs need client addresses
           ports:
             - name: https
               containerPort: 8443
+          # Through the proxy: Linkerd allows kubelet's probes only over plain HTTP
           readinessProbe:
             httpGet:
               path: /status
-              port: https
-              scheme: HTTPS
+              port: 8080
           resources:
             requests:
               cpu: 50m
@@ -114,23 +119,42 @@ spec:
             - name: tls
               mountPath: /tls
               readOnly: true
+            - name: client-ca
+              mountPath: /client-ca
+              readOnly: true
+        # Serves Kanidm as plain HTTP on 8080 for the mesh. It skips verifying Kanidm, which it reaches over loopback.
         # Kanidm reads its certificate at start and on SIGHUP. cert-manager renews it 30 days before it expires.
-        - name: reload-tls
-          image: docker.io/library/busybox:1.37
+        - name: proxy
+          image: docker.io/alpine/socat:1.8.1.3
           command:
-            ["sh", "-c", "while sleep 86400; do pkill -HUP kanidmd; done"]
+            - sh
+            - -c
+            - |
+              while sleep 86400; do pkill -HUP kanidmd; done &
+              exec socat TCP-LISTEN:8080,fork,reuseaddr OPENSSL:127.0.0.1:8443,verify=0
+          ports:
+            - name: http
+              containerPort: 8080
           resources:
             requests:
-              cpu: 1m
+              cpu: 5m
               memory: 8Mi
             limits:
-              memory: 16Mi
+              memory: 64Mi
           securityContext: *restricted
       volumes:
         - name: tls
           secret:
-            secretName: kanidm-tls # pragma: allowlist secret
+            secretName: kanidm-public # pragma: allowlist secret
             defaultMode: 0440
+        # From base, which publishes it to namespaces with the client-ca label
+        # shortcut: Kanidm reads only the first certificate of a file; split the bundle into one file per CA if the client CA is ever rotated with two
+        - name: client-ca
+          secret:
+            secretName: client-ca # pragma: allowlist secret
+            items:
+              - key: ca.crt
+                path: client-ca.0
   volumeClaimTemplates:
     - metadata:
         name: data
