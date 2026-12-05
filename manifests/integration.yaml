@@ -1,0 +1,23 @@
+apiVersion: platform.opendefence.fi/v1alpha1
+kind: Integration
+metadata:
+  name: kanidm
+spec:
+  displayName: Kanidm
+  version: "0.1.0+261111"
+  productInfo:
+    descriptions:
+      - language: en
+        title: Kanidm
+        description: Kanidm identity management
+      - language: fi
+        title: Kanidm
+        description: Kanidm identiteetinhallinta
+      - language: sv
+        title: Kanidm
+        description: Kanidm identitetshantering
+  extraRoles:
+    - name: kanidm-user
+      displayName: Kanidm user
+    - name: kanidm-admin
+      displayName: Kanidm admin

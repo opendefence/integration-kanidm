@@ -1,0 +1,40 @@
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: arc-runner-set
+    name: Lint, test, and build the package
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.1.1
+        with:
+          cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Pre-commit hooks
+        run: uv run --locked prek run --all-files
+        env:
+          # The hook fails on a checkout of main
+          SKIP: no-commit-to-branch
+      - name: Tests, including the stale manifest check
+        run: uv run --locked pytest
+      - name: Build and smoke-test the production image
+        run: |
+          docker build --target production -t integration-kanidm-check .
+          docker run --rm integration-kanidm-check --help
+      - name: Lint and build the Zarf package
+        uses: pvarki/config-ci-library/.github/actions/zarf-package@main
+        with:
+          build-command: task -t taskfiles/build.yaml package ARCH="$ARCH" BUILD_DIR="$BUILD_DIR"
+          publish: false
+
+  bumpversion-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pvarki/config-ci-library/.github/actions/validate-bumpversion@main
