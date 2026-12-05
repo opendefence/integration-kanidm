@@ -14,10 +14,27 @@ components:
       - name: namespace
         files:
           - manifests/namespace.yaml
+  - name: kanidm
+    required: true
+    manifests:
+      - name: kanidm
+        template: true
+        files:
+          - manifests/kanidm.yaml
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: pod
+                name: kanidm-0
+                namespace: kanidm
+                condition: Ready
   - name: integration
     required: true
     manifests:
       - name: integration
+        template: true
         files:
           - manifests/integration.yaml
     actions:

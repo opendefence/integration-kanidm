@@ -9,3 +9,15 @@ task build:deploy                                      # this checkout only
 task dev                                               # this checkout only, with Tilt: redeploys on change
 task down
 ```
+
+Kanidm serves its UI at `https://<domain>:<port>/ui`, by default port 8443. It claims that port with `httpsPorts` on its Integration, so it needs:
+
+- base with the port in its `traefik.tlsPorts` value, and a kind cluster that maps it (`TLS_PORTS`)
+- core with `httpsPorts` support
+
+The port requires a platform client certificate, so a browser needs an enrolled user's certificate. To check Kanidm without one:
+
+```sh
+kubectl -n kanidm port-forward svc/kanidm 18443:8443
+curl -k https://localhost:18443/status  # true
+```
