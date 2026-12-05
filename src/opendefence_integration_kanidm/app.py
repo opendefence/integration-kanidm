@@ -1,12 +1,15 @@
-"""The operator: the UserBinding controller"""
+"""The operator: the UserBinding controller, and the Kanidm client of the elected leader"""
 
 import logging
+import os
+from collections.abc import AsyncIterator
 
 from cloudcoil.application import Application, RBACRule
 from cloudcoil.controller import HealthServer
 from lib_opendefence_core.models.v1alpha1 import UserBinding
 
 from . import users
+from .kanidm import Kanidm
 
 NAME = "kanidm-operator"
 HEALTH_PORT = 8080
@@ -19,6 +22,14 @@ app = Application(
     health=HealthServer(host="0.0.0.0", port=HEALTH_PORT),  # nosec B104
     rules=(RBACRule(UserBinding, verbs=("create", "delete")),),
 )
+
+
+@app.lifespan(scope="leader")
+async def kanidm() -> AsyncIterator[None]:
+    async with Kanidm("http://kanidm.kanidm.svc", os.environ["KANIDM_ADMIN_PASSWORD"]) as client:
+        # Fail at start, not at the first reconcile, when Kanidm or the password is wrong
+        await client.request("GET", "/v1/self")
+        yield
 
 
 def main() -> None:
