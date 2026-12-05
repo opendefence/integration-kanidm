@@ -1,0 +1,47 @@
+on:
+  push:
+    branches: [main]
+
+jobs:
+  image:
+    runs-on: arc-runner-set
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pvarki/config-ci-library/.github/actions/publish-image@main
+        with:
+          product: integration-kanidm
+          component: operator
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # The package's manifests pin the image tag, so the image goes first
+  package:
+    needs: image
+    runs-on: arc-runner-set
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.1.1
+        with:
+          cache: true
+      - uses: pvarki/config-ci-library/.github/actions/zarf-package@main
+        with:
+          build-command: task -t taskfiles/build.yaml package ARCH="$ARCH" BUILD_DIR="$BUILD_DIR"
+          oci-repository: oci://ghcr.io/opendefence/packages
+          sign: zarf-keyless
+
+  tag:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pvarki/config-ci-library/.github/actions/tag-release@main

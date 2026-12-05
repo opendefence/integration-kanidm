@@ -1,0 +1,38 @@
+kind: ZarfPackageConfig
+metadata:
+  name: integration-kanidm
+  version: "0.1.0+261111"
+  description: Kanidm identity management for OpenDefence
+values:
+  files:
+    - values/values.yaml
+  schema: values/values.schema.json
+components:
+  - name: namespace
+    required: true
+    manifests:
+      - name: namespace
+        files:
+          - manifests/namespace.yaml
+  - name: integration
+    required: true
+    manifests:
+      - name: integration
+        files:
+          - manifests/integration.yaml
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: integrations.platform.opendefence.fi
+                name: kanidm
+                condition: PortsReady
+  # Tilt deploys this one in dev
+  - name: operator
+    default: true
+    manifests:
+      - name: operator
+        files:
+          - manifests/operator/rbac.yaml
+          - manifests/operator/deployment.yaml
