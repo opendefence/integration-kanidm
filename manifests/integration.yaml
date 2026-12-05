@@ -6,6 +6,10 @@ spec:
   displayName: Kanidm
   version: "0.1.0+261111"
   productInfo:
+    ui:
+      type: Link
+      link:
+        url: "https://{{ .Values.domain }}:{{ .Values.port }}/ui"
     descriptions:
       - language: en
         title: Kanidm
@@ -21,3 +25,14 @@ spec:
       displayName: Kanidm user
     - name: kanidm-admin
       displayName: Kanidm admin
+  network:
+    ingress:
+      httpsPorts:
+        - name: https
+          publicPort: {{ .Values.port }}
+          service: kanidm
+          port: 8443
+          backendTLS:
+            caSecret: kanidm-tls # pragma: allowlist secret
+          # Only users with a platform client certificate reach the identity provider
+          clientCert: Required

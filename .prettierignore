@@ -1,3 +1,5 @@
+# Go-templated by Zarf at deploy time
+manifests/integration.yaml
 # Generated
 manifests/operator/rbac.yaml
 manifests/operator/deployment.yaml

@@ -1,0 +1,142 @@
+# Kanidm on its own origin https://<domain>:<port>, the HTTPS port in manifests/integration.yaml.
+# Kanidm always serves TLS itself, so Traefik re-encrypts to it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kanidm-config
+  namespace: kanidm
+data:
+  KANIDM_DOMAIN: "{{ .Values.domain }}"
+  KANIDM_ORIGIN: "https://{{ .Values.domain }}:{{ .Values.port }}"
+---
+# Traefik and the operator verify Kanidm with this Secret's ca.crt, the internal root
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kanidm-tls
+  namespace: kanidm
+spec:
+  secretName: kanidm-tls # pragma: allowlist secret
+  dnsNames:
+    - kanidm.kanidm.svc
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    encoding: PKCS8
+    rotationPolicy: Always
+  issuerRef:
+    name: internal-root-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kanidm
+  namespace: kanidm
+spec:
+  selector:
+    app.kubernetes.io/name: kanidm
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kanidm
+  namespace: kanidm
+spec:
+  # One SQLite database on one volume: Kanidm replication is not set up
+  replicas: 1
+  serviceName: kanidm
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kanidm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kanidm
+      annotations:
+        # Kanidm's own TLS protects the port and every caller verifies it.
+        # A meshed pod would also refuse kubelet's HTTPS probe, which the proxy cannot read.
+        linkerd.io/inject: disabled
+    spec:
+      # The reload container signals kanidmd
+      shareProcessNamespace: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kanidm
+          image: docker.io/kanidm/server:1.12.2
+          envFrom:
+            - configMapRef:
+                name: kanidm-config
+          env:
+            - name: KANIDM_BINDADDRESS
+              value: 0.0.0.0:8443
+            - name: KANIDM_DB_PATH
+              value: /data/kanidm.db
+            - name: KANIDM_TLS_CHAIN
+              value: /tls/tls.crt
+            - name: KANIDM_TLS_KEY
+              value: /tls/tls.key
+          # shortcut: no http_client_address_info, so Kanidm logs Traefik's address; set it in a config file when audit logs need client addresses
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: https
+              scheme: HTTPS
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        # Kanidm reads its certificate at start and on SIGHUP. cert-manager renews it 30 days before it expires.
+        - name: reload-tls
+          image: docker.io/library/busybox:1.37
+          command:
+            ["sh", "-c", "while sleep 86400; do pkill -HUP kanidmd; done"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              memory: 16Mi
+          securityContext: *restricted
+      volumes:
+        - name: tls
+          secret:
+            secretName: kanidm-tls # pragma: allowlist secret
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi

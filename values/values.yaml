@@ -1,2 +1,4 @@
 # Public hostname of the deployment, the same value as the domain of core.
 domain: opendefence.invalid
+# Public port of Kanidm, https://<domain>:<port>. It must be one of base's traefik.tlsPorts.
+port: 8443
