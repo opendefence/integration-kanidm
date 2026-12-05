@@ -41,20 +41,38 @@ tasks:
       - uv run --locked pytest {{.CLI_ARGS}}
 
   up:
-    desc: Start the cluster, deploy the base and core packages, then deploy this checkout
+    desc: Start the cluster, deploy base and core if missing, then deploy this checkout
     cmds:
       - task: registries:up
       - task: cluster:create
       - task: registries:connect
       - task: cluster:configure-mirrors
       - task: cluster:document-local-registry
+      - task: install-base
+      - task: install-core
+      # The operator image is not published, so run the checkout's
+      - task: build:image
+      - task: build:deploy
+
+  install-base:
+    internal: true
+    # Skip when base is already installed
+    status:
+      - kubectl --context {{.KUBE_CONTEXT | shellQuote}} get clusterissuer public-issuer
+    cmds:
       - task: base:install
         vars:
           BASE_ISSUER: '{{.BASE_ISSUER | default "ca"}}'
+
+  install-core:
+    internal: true
+    # Skip when core is already running, such as from a core checkout
+    status:
+      - kubectl --context {{.KUBE_CONTEXT | shellQuote}} -n opendefence-system get deployment core-api
+    cmds:
       - task: core:install
         vars:
           CORE_SET_VALUES: '{{.CORE_SET_VALUES | default "domain=local-dev.opendefence.fi,hsts.maxAge=0,ports.serviceType=NodePort"}}'
-      - task: build:deploy
 
   dev:
     desc: Deploy this checkout with Tilt and redeploy on change
