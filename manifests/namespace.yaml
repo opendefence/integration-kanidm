@@ -6,3 +6,6 @@ metadata:
     linkerd.io/inject: enabled
     # Base denies by default; for now any meshed pod in the cluster may call these
     config.linkerd.io/default-inbound-policy: cluster-authenticated
+  labels:
+    # Base publishes Secret client-ca here, for Kanidm to verify client certificates
+    platform.opendefence.fi/client-ca: "true"

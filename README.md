@@ -11,17 +11,19 @@ task dev                                               # this checkout only, wit
 task down
 ```
 
-Kanidm serves its UI at `https://<domain>:<port>/ui`, by default port 8443. It claims that port with `httpsPorts` on its Integration, so it needs:
+Kanidm serves its UI at `https://<domain>:<port>/ui`, by default port 8443. It claims that port with `httpsPorts` on its Integration. Traefik passes TLS through, so Kanidm presents the certificate for `<domain>` and reads the browser's platform client certificate itself. It needs:
 
-- base with the port in its `traefik.tlsPorts` value, and a kind cluster that maps it (`TLS_PORTS`)
-- core with `httpsPorts` support
+- base with the port in its `traefik.tlsPorts` value, a kind cluster that maps it (`TLS_PORTS`), and Secret `client-ca` published to namespaces with the `platform.opendefence.fi/client-ca` label
+- core with `tls: Passthrough` on `httpsPorts`
 
-The port requires a platform client certificate, so a browser needs an enrolled user's certificate. To check Kanidm without one:
+Meshed pods call Kanidm at `http://kanidm.kanidm.svc`. To check it from your machine:
 
 ```sh
-kubectl -n kanidm port-forward svc/kanidm 18443:8443
-curl -k https://localhost:18443/status  # true
+kubectl -n kanidm port-forward svc/kanidm 18080:80
+curl http://localhost:18080/status  # true
 ```
+
+The Integration's spec cannot change once installed, so a deploy that changes `manifests/integration.yaml` needs `kubectl delete integration kanidm` first.
 
 The deploy stores the password of Kanidm's `idm_admin` account in Secret `kanidm-idm-admin`:
 

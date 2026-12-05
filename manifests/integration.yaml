@@ -32,7 +32,5 @@ spec:
           publicPort: {{ .Values.port }}
           service: kanidm
           port: 8443
-          backendTLS:
-            caSecret: kanidm-tls # pragma: allowlist secret
-          # Only users with a platform client certificate reach the identity provider
-          clientCert: Required
+          # Kanidm signs people in by their platform client certificate, which it sees only in its own handshake
+          tls: Passthrough
