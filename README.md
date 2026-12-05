@@ -4,7 +4,8 @@ Kanidm integration for the OpenDefence stack, as a Zarf package. It needs the [b
 
 ```sh
 mise install
-task up BASE_VERSION=<version> CORE_VERSION=<version>  # cluster, base, core, then this checkout
+task up                                                # cluster, base and core unless installed, then this checkout
+task up BASE_VERSION=<version> CORE_VERSION=<version>  # the same, with the versions to install
 task build:deploy                                      # this checkout only
 task dev                                               # this checkout only, with Tilt: redeploys on change
 task down
@@ -21,3 +22,11 @@ The port requires a platform client certificate, so a browser needs an enrolled 
 kubectl -n kanidm port-forward svc/kanidm 18443:8443
 curl -k https://localhost:18443/status  # true
 ```
+
+The deploy stores the password of Kanidm's `idm_admin` account in Secret `kanidm-idm-admin`:
+
+```sh
+kubectl -n kanidm get secret kanidm-idm-admin -o jsonpath='{.data.password}' | base64 -d
+```
+
+A deploy onto a new Kanidm volume with the Secret left over keeps the stale password: delete the Secret and redeploy.
