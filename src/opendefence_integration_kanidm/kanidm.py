@@ -55,3 +55,39 @@ class Kanidm:
                 break
         resp.raise_for_status()
         return resp
+
+    async def person(self, name: str) -> dict[str, list[str]] | None:
+        """Return the person's attributes, or None if there is no such person."""
+        entry = (await self.request("GET", f"/v1/person/{name}")).json()
+        return dict(entry["attrs"]) if entry else None
+
+    async def create_person(self, name: str, displayname: str, uuid: str) -> None:
+        attrs = {"name": [name], "displayname": [displayname], "uuid": [uuid]}
+        await self.request("POST", "/v1/person", json={"attrs": attrs})
+        LOGGER.info("Created Kanidm person %s", name)
+
+    async def set_displayname(self, name: str, displayname: str) -> None:
+        await self.request("PUT", f"/v1/person/{name}/_attr/displayname", json=[displayname])
+
+    async def delete_person(self, name: str) -> None:
+        """Delete the person, which ends its sessions. A missing person is not an error."""
+        try:
+            await self.request("DELETE", f"/v1/person/{name}")
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != 404:
+                raise
+            return
+        LOGGER.info("Deleted Kanidm person %s", name)
+
+    async def certificates(self, name: str) -> dict[str, str]:
+        """Return the person's client certificates as PEM, by the UUID of each certificate's entry."""
+        entries = (await self.request("GET", f"/v1/person/{name}/_certificate")).json()
+        # Kanidm gives each as the hex SHA-256 of the public key, a newline, then the PEM
+        return {entry["attrs"]["uuid"][0]: entry["attrs"]["certificate"][0].split("\n", 1)[1] for entry in entries}
+
+    async def add_certificate(self, name: str, pem: str) -> None:
+        await self.request("POST", f"/v1/person/{name}/_certificate", json={"attrs": {"certificate": [pem]}})
+        LOGGER.info("Registered a client certificate for Kanidm person %s", name)
+
+    async def remove_certificate(self, uuid: str) -> None:
+        await self.request("DELETE", f"/scim/v1/Entry/{uuid}")

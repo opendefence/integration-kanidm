@@ -72,11 +72,26 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+cert-manager = [
+    { name = "cloudcoil-models-cert-manager" },
+]
 kubernetes = [
     { name = "cloudcoil-models-kubernetes" },
 ]
 operator = [
     { name = "uvicorn" },
+]
+
+[[package]]
+name = "cloudcoil-models-cert-manager"
+version = "1.17.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cloudcoil" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7f/59/eefc1092cee4eec2f07ed6ea224f0ebf6be6f121af8a3f673aa722d2969d/cloudcoil_models_cert_manager-1.17.1.0.tar.gz", hash = "sha256:f36fd54786b5268f9bea8f370a3ffcf6a1ba3ede7de4605ba957fe1eaeedd691", size = 158992, upload-time = "2025-02-26T09:21:18.563Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/19/40/3e5ce8a2fadbae8ca7cc5b51ed9f458fc488ebfe7d75158689f495f3e9c2/cloudcoil_models_cert_manager-1.17.1.0-py3-none-any.whl", hash = "sha256:da5cf73238731647ca3727470168ecf45a58b82ad26769cc3c52c931107e8f6b", size = 99055, upload-time = "2025-02-26T09:21:16.323Z" },
 ]
 
 [[package]]
@@ -200,7 +215,7 @@ name = "opendefence-integration-kanidm"
 version = "0.1.0+261111"
 source = { editable = "." }
 dependencies = [
-    { name = "cloudcoil", extra = ["kubernetes", "operator"] },
+    { name = "cloudcoil", extra = ["cert-manager", "kubernetes", "operator"] },
     { name = "httpx" },
     { name = "lib-opendefence-core" },
 ]
@@ -217,7 +232,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cloudcoil", extras = ["kubernetes", "operator"], specifier = ">=0.8.0,<1.0" },
+    { name = "cloudcoil", extras = ["cert-manager", "kubernetes", "operator"], specifier = ">=0.8.0,<1.0" },
     { name = "httpx", specifier = ">=0.28.1,<1.0" },
     { name = "lib-opendefence-core", git = "https://github.com/opendefence/core?subdirectory=src%2Flib_opendefence_core&branch=dev_rebase" },
 ]

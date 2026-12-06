@@ -20,11 +20,6 @@ spec:
       - language: sv
         title: Kanidm
         description: Kanidm identitetshantering
-  extraRoles:
-    - name: kanidm-user
-      displayName: Kanidm user
-    - name: kanidm-admin
-      displayName: Kanidm admin
   network:
     ingress:
       httpsPorts:
