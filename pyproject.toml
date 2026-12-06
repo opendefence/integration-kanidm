@@ -4,7 +4,7 @@ version = "0.1.0+261111"
 description = "OpenDefence Kanidm integration"
 requires-python = ">=3.14,<4.0"
 dependencies = [
-    "cloudcoil[kubernetes,operator]>=0.8.0,<1.0",
+    "cloudcoil[cert-manager,kubernetes,operator]>=0.8.0,<1.0",
     "httpx>=0.28.1,<1.0",
     "lib-opendefence-core",
 ]
