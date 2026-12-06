@@ -73,3 +73,9 @@ async def test_deleting_a_missing_person_is_fine() -> None:
     kanidm, requests = _kanidm([404])
     await kanidm.delete_person("user-alpha")
     assert (requests[-1].method, requests[-1].url.path) == ("DELETE", "/v1/person/user-alpha")
+
+
+async def test_group_members_are_names() -> None:
+    entry = {"attrs": {"name": ["role-pilot"], "member": ["user-alpha@example.org", "group-wing@example.org"]}}
+    kanidm, _ = _kanidm([httpx.Response(200, json=[entry])])
+    assert (await kanidm.groups())["role-pilot"]["member"] == ["user-alpha", "group-wing"]

@@ -1,4 +1,4 @@
-"""The operator: the UserBinding controller, and the Kanidm client of the elected leader"""
+"""The operator: the UserBinding and group controllers, and the Kanidm client of the elected leader"""
 
 import logging
 import os
@@ -9,7 +9,7 @@ from cloudcoil.controller import HealthServer
 from cloudcoil.models.cert_manager.v1 import CertificateRequest
 from lib_opendefence_core.models.v1alpha1 import UserBinding
 
-from . import users
+from . import groups, users
 from .kanidm import Kanidm
 
 NAME = "kanidm-operator"
@@ -18,6 +18,7 @@ HEALTH_PORT = 8080
 app = Application(
     NAME,
     users.bindings,
+    groups.mirror,
     namespace=users.NAMESPACE,
     leader_election=True,
     health=HealthServer(host="0.0.0.0", port=HEALTH_PORT),  # nosec B104
@@ -40,7 +41,7 @@ async def kanidm() -> AsyncIterator[None]:
     async with Kanidm("http://kanidm.kanidm.svc", os.environ["KANIDM_ADMIN_PASSWORD"]) as client:
         # Fail at start, not at the first reconcile, when Kanidm or the password is wrong
         await client.request("GET", "/v1/self")
-        users.kanidm = client
+        users.kanidm = groups.kanidm = client
         yield
 
 
