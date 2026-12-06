@@ -13,6 +13,22 @@ rules:
 - apiGroups:
   - platform.opendefence.fi
   resources:
+  - groups
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
+  - roles
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - platform.opendefence.fi
+  resources:
   - users
   verbs:
   - get

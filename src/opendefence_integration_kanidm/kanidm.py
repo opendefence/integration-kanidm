@@ -91,3 +91,28 @@ class Kanidm:
 
     async def remove_certificate(self, uuid: str) -> None:
         await self.request("DELETE", f"/scim/v1/Entry/{uuid}")
+
+    async def person_names(self) -> set[str]:
+        return {entry["attrs"]["name"][0] for entry in (await self.request("GET", "/v1/person")).json()}
+
+    async def groups(self) -> dict[str, dict[str, list[str]]]:
+        """Return every group's attributes by its name. Members are names, without Kanidm's @<domain>."""
+        found: dict[str, dict[str, list[str]]] = {}
+        for entry in (await self.request("GET", "/v1/group")).json():
+            attrs = dict(entry["attrs"])
+            attrs["member"] = [member.split("@")[0] for member in attrs.get("member", [])]
+            found[attrs["name"][0]] = attrs
+        return found
+
+    async def create_group(self, name: str, uuid: str, description: str) -> None:
+        attrs = {"name": [name], "uuid": [uuid], "description": [description]}
+        await self.request("POST", "/v1/group", json={"attrs": attrs})
+        LOGGER.info("Created Kanidm group %s", name)
+
+    async def set_group_attr(self, name: str, attr: str, values: list[str]) -> None:
+        """Replace the attribute's values. No values clears it."""
+        await self.request("PUT", f"/v1/group/{name}/_attr/{attr}", json=values)
+
+    async def delete_group(self, name: str) -> None:
+        await self.request("DELETE", f"/v1/group/{name}")
+        LOGGER.info("Deleted Kanidm group %s", name)
