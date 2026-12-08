@@ -1,0 +1,63 @@
+kind: ZarfPackageConfig
+metadata:
+  name: integration-kanidm
+  version: "0.1.0+261111"
+  description: Kanidm identity management for OpenDefence
+values:
+  files:
+    - values/values.yaml
+  schema: values/values.schema.json
+components:
+  - name: namespace
+    required: true
+    manifests:
+      - name: namespace
+        files:
+          - manifests/namespace.yaml
+  - name: kanidm
+    required: true
+    manifests:
+      - name: kanidm
+        template: true
+        files:
+          - manifests/kanidm.yaml
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: pod
+                name: kanidm-0
+                namespace: kanidm
+                condition: Ready
+          # Recovery resets idm_admin's password, so only when the Secret is missing.
+          # shortcut: a lost PVC leaves a stale Secret; delete the Secret and redeploy
+          - description: Store the idm_admin password in Secret kanidm-idm-admin
+            mute: true
+            cmd: |
+              ./zarf tools kubectl get secret -n kanidm kanidm-idm-admin >/dev/null 2>&1 && exit 0
+              password=$(./zarf tools kubectl exec -n kanidm kanidm-0 -c kanidm -- kanidmd scripting recover-account idm_admin | ./zarf tools yq -e .output) || exit 1
+              printf %s "$password" | ./zarf tools kubectl create secret generic -n kanidm kanidm-idm-admin --from-file=password=/dev/stdin
+  - name: integration
+    required: true
+    manifests:
+      - name: integration
+        template: true
+        files:
+          - manifests/integration.yaml
+    actions:
+      onDeploy:
+        after:
+          - wait:
+              cluster:
+                kind: integrations.platform.opendefence.fi
+                name: kanidm
+                condition: PortsReady
+  # Tilt deploys this one in dev
+  - name: operator
+    default: true
+    manifests:
+      - name: operator
+        files:
+          - manifests/operator/rbac.yaml
+          - manifests/operator/deployment.yaml

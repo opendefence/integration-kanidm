@@ -1,0 +1,31 @@
+apiVersion: platform.opendefence.fi/v1alpha1
+kind: Integration
+metadata:
+  name: kanidm
+spec:
+  displayName: Kanidm
+  version: "0.1.0+261111"
+  productInfo:
+    ui:
+      type: Link
+      link:
+        url: "https://{{ .Values.domain }}:{{ .Values.port }}/ui"
+    descriptions:
+      - language: en
+        title: Kanidm
+        description: Kanidm identity management
+      - language: fi
+        title: Kanidm
+        description: Kanidm identiteetinhallinta
+      - language: sv
+        title: Kanidm
+        description: Kanidm identitetshantering
+  network:
+    ingress:
+      httpsPorts:
+        - name: https
+          publicPort: {{ .Values.port }}
+          service: kanidm
+          port: 8443
+          # Kanidm signs people in by their platform client certificate, which it sees only in its own handshake
+          tls: Passthrough
