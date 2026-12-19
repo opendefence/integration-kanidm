@@ -1,4 +1,6 @@
-# integration-kanidm
+# Integration KaniDM
+
+_Note: This repo is archived and read-only, a decision was made to pivot away from kanidm for the opendefence OIDC provider._
 
 Kanidm integration for the OpenDefence stack, as a Zarf package. It needs the [base](https://github.com/opendefence/base) and [core](https://github.com/opendefence/core) packages in the cluster.
 
